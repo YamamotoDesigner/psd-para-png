@@ -1,0 +1,28 @@
+name: Gerar DMG
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar app e gerar DMG
+        run: bash "Criar DMG.command"
+
+      - name: Publicar na página de Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: PSD-para-PNG.dmg
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
+          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
+          body: |
+            Baixe o **PSD-para-PNG.dmg**, abra e arraste o app para Aplicativos.
+            Funciona em Macs com Apple Silicon e Intel (macOS 13 ou mais recente).

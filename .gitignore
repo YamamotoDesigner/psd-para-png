@@ -1,0 +1,4 @@
+build/
+build-dmg/
+*.dmg
+.DS_Store
