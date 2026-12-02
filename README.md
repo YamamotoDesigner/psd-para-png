@@ -4,7 +4,7 @@
 
 <p align="center">Arraste seus PSDs. Receba PNGs. Sem abrir o Photoshop.</p>
 
-<p align="center"><a href="https://__OWNER__.github.io/__REPO__/"><b>Site</b></a> · <a href="https://github.com/__OWNER__/__REPO__/releases/latest/download/PSD-para-PNG.dmg"><b>Baixar para Mac</b></a></p>
+<p align="center"><a href="https://YamamotoDesigner.github.io/psd-para-png/"><b>Site</b></a> · <a href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg"><b>Baixar para Mac</b></a></p>
 
 ---
 
@@ -22,7 +22,7 @@ App nativo para macOS que converte arquivos `.psd` (e `.psb`) em `.png` na hora.
 
 ## Instalar
 
-1. Baixe o [**PSD-para-PNG.dmg**](https://github.com/__OWNER__/__REPO__/releases/latest/download/PSD-para-PNG.dmg)
+1. Baixe o [**PSD-para-PNG.dmg**](https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg)
 2. Abra e arraste **PSD para PNG** para **Aplicativos**
 3. Na primeira vez, o macOS avisa que não consegue verificar o desenvolvedor (o app não é assinado pela Apple). Vá em **Ajustes do Sistema › Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 
