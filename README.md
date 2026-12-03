@@ -2,51 +2,40 @@
 
 <h1 align="center">PSD para PNG</h1>
 
-<p align="center">Arraste seus PSDs. Receba PNGs. Sem abrir o Photoshop. Para Mac e Windows.</p>
+<p align="center">Arraste até a borda da tela. Sai PNG. Para Mac e Windows.</p>
 
-<p align="center"><a href="https://YamamotoDesigner.github.io/psd-para-png/"><b>Site</b></a> · <a href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg"><b>Baixar para Mac</b></a> · <a href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.exe"><b>Baixar para Windows</b></a></p>
+<p align="center"><a href="https://yamamotodesigner.github.io/psd-para-png/"><b>Site</b></a> · <a href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg"><b>Baixar para Mac</b></a> · <a href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.exe"><b>Baixar para Windows</b></a></p>
 
 ---
 
-App nativo para macOS e Windows que converte arquivos `.psd` (e `.psb`) em `.png` na hora. Arraste arquivos ou pastas inteiras para a janela, ou solte em cima do ícone no Dock, e o PNG é salvo ao lado de cada original.
+Um app que fica escondido na borda da tela. Arraste PSDs (ou pastas) até o canto esquerdo ou direito: uma ilha aparece, você solta, e os PNGs são salvos na mesma pasta dos originais.
 
-## Recursos
+## Como funciona
 
-- Conversão instantânea, vários arquivos em paralelo
-- Aceita pastas (inclusive subpastas)
-- PNG salvo na mesma pasta do PSD, mantendo DPI e perfil de cor
-- Funciona soltando arquivos no ícone do Dock
-- Opção "Manter na frente" para arrastar direto do Finder
-- Mac: Apple Silicon e Intel · macOS 13 ou mais recente
-- Windows: 10 e 11 (64 bits), um único .exe sem instalação
-- 100% local: nada é enviado para a internet
+- **PSD sem pranchetas** → `arquivo.png` ao lado do PSD.
+- **PSD com pranchetas** → pasta `arquivo/` com um PNG por prancheta, usando o nome de cada uma no Photoshop.
+- **Ilha lateral**: escondida o tempo todo; aparece só quando você arrasta arquivos até a borda esquerda ou direita da tela.
+- **Widget** (opcional): um quadrado na área de trabalho para soltar arquivos. Ative pelo ícone do app.
+- O app fica na **barra de menus** (Mac) ou na **bandeja** perto do relógio (Windows): mostrar a ilha, widget, abrir ao iniciar, sair.
+- Tudo local, vários arquivos em paralelo, sem precisar do Photoshop.
 
 ## Instalar
 
-### Mac
+### Mac (macOS 13+, Apple Silicon e Intel)
+1. Baixe o [**PSD-para-PNG.dmg**](https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg), abra e arraste o app para **Aplicativos**.
+2. Na primeira vez: **Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim** (o app não tem assinatura paga da Apple).
 
-1. Baixe o [**PSD-para-PNG.dmg**](https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg)
-2. Abra e arraste **PSD para PNG** para **Aplicativos**
-3. Na primeira vez, o macOS avisa que não consegue verificar o desenvolvedor (o app não é assinado pela Apple). Vá em **Ajustes do Sistema › Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
-
-### Windows
-
+### Windows (10 e 11, 64 bits)
 1. Baixe o [**PSD-para-PNG.exe**](https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.exe) e abra. Não precisa instalar.
-2. Se aparecer "O Windows protegeu o computador", clique em **Mais informações › Executar assim mesmo**.
-
-Dica: arraste PSDs em cima do .exe para converter sem nem abrir a janela.
-
-## Compilar você mesmo
-
-Requer as Ferramentas de Linha de Comando da Apple (`xcode-select --install`).
-
-- `Instalar.command`: compila e instala em Aplicativos
-- `Criar DMG.command`: compila (universal) e gera `PSD-para-PNG.dmg`
-
-Windows: código em `windows/` (WPF + Magick.NET). `dotnet publish windows/PSDparaPNG.csproj -c Release` gera o .exe.
-
-Cada tag `v*` enviada ao GitHub gera o DMG e o .exe automaticamente e publica em Releases.
+2. Se aparecer "O Windows protegeu o computador": **Mais informações › Executar assim mesmo**.
 
 ## Observação
 
-O app usa a imagem composta salva dentro do PSD. Ela existe quando o arquivo é salvo com **"Maximizar compatibilidade"** ligado (padrão do Photoshop). Se estiver desligado, o app avisa na lista.
+O app usa a imagem final que o Photoshop salva dentro do PSD. Ela existe quando o arquivo é salvo com **"Maximizar compatibilidade"** ligado (padrão do Photoshop). As pranchetas são recortadas dessa imagem, então o resultado é idêntico ao que o Photoshop mostra, sempre em 1x.
+
+## Código
+
+- Mac: `PSDtoPNG.swift` (SwiftUI + AppKit + ImageIO). `Instalar.command` compila e instala; `Criar DMG.command` gera o DMG.
+- Windows: `windows/` (WPF + Magick.NET). `dotnet publish windows/PSDparaPNG.csproj -c Release`.
+- Testes: a cada envio, o GitHub compila os dois apps e exporta os PSDs de `tests/fixtures/`, comparando cada PNG com uma referência independente (`tests/verify.py`).
+- Cada tag `v*` publica o DMG e o .exe em Releases.

@@ -3,179 +3,249 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PSD para PNG — arraste, pronto.</title>
-<meta name="description" content="Converta PSD em PNG na hora, só arrastando. App gratuito para Mac e Windows.">
-<link rel="icon" href="icon.png">
+<title>PSD para PNG — arraste até a borda.</title>
+<meta name="description" content="Um app escondido na borda da tela. Solte PSDs e eles viram PNG, uma imagem por prancheta. Grátis para Mac e Windows.">
+<link rel="icon" href="favicon.png">
 <meta property="og:title" content="PSD para PNG">
-<meta property="og:description" content="Arraste o PSD. Pronto, é PNG. Grátis para Mac e Windows.">
+<meta property="og:description" content="Arraste até a borda. Sai PNG. Grátis para Mac e Windows.">
 <meta property="og:image" content="https://yamamotodesigner.github.io/psd-para-png/icon.png">
-<meta name="theme-color" content="#07090f">
+<meta name="theme-color" content="#0c0c0d">
 <style>
   :root{
-    --bg:#07090f; --fg:#eef2ff; --mute:#8b93ad; --line:rgba(255,255,255,.08);
-    --blue:#3d7bff; --cyan:#31a8ff; --green:#3ddc97;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    --bg:#0c0c0d; --ink:#ecebe6; --mute:#8a8984; --dim:#55544f; --line:rgba(236,235,230,.1);
+    --blue:#3d7bff;
+    --sans: "Inter Tight","SF Pro Display",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --mono: ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
-  body{min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+  html{background:var(--bg)}
+  body{color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden}
   a{color:inherit;text-decoration:none}
 
-  .glow{position:fixed;inset:-20% -10% auto;height:80vh;pointer-events:none;z-index:0;
-    background:radial-gradient(50% 50% at 50% 30%,rgba(61,123,255,.35),transparent 70%),
-               radial-gradient(30% 40% at 80% 10%,rgba(49,168,255,.18),transparent 70%)}
-  .grid{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.35;
-    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
-    background-size:56px 56px;mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 30%,transparent 80%);
-    -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 30%,transparent 80%)}
-  main,header,footer{position:relative;z-index:1}
+  /* grão */
+  body::before{content:"";position:fixed;inset:-50%;z-index:100;pointer-events:none;opacity:.16;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation:grain 1.2s steps(6) infinite}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(60% 50% at 85% 10%,rgba(61,123,255,.13),transparent 70%)}
 
-  header{display:flex;justify-content:space-between;align-items:center;max-width:1040px;width:100%;margin:0 auto;padding:22px 24px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em}
-  .brand img{width:28px;height:28px;border-radius:7px}
-  .gh{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);padding:8px 14px;border:1px solid var(--line);border-radius:99px;transition:.2s}
-  .gh:hover{color:var(--fg);border-color:rgba(255,255,255,.2)}
-  .gh svg{width:16px;height:16px}
+  .wrap{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:0 28px}
 
-  main{flex:1;max-width:1040px;width:100%;margin:0 auto;padding:48px 24px 72px;text-align:center}
-  .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#c9d6ff;background:rgba(61,123,255,.12);border:1px solid rgba(61,123,255,.3);padding:6px 14px;border-radius:99px}
-  .pill b{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
-  h1{font-size:clamp(44px,8vw,92px);line-height:.98;letter-spacing:-.045em;font-weight:800;margin:26px 0 22px}
-  h1 span{background:linear-gradient(90deg,#7fb2ff,var(--blue) 40%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .lede{font-size:clamp(17px,2.2vw,20px);color:var(--mute);max-width:32em;margin:0 auto;line-height:1.55}
+  header{display:flex;align-items:center;justify-content:space-between;padding:26px 0}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:-.01em}
+  .brand img{width:26px;height:26px;border-radius:7px}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--mute);display:flex;gap:18px}
+  .meta a:hover{color:var(--ink)}
 
-  .cta{margin-top:36px;display:flex;flex-direction:column;align-items:center;gap:14px}
-  .dl{display:inline-flex;align-items:center;gap:12px;background:var(--fg);color:#07090f;font-weight:650;font-size:17px;padding:16px 28px;border-radius:14px;
-    box-shadow:0 0 0 1px rgba(255,255,255,.1),0 12px 40px rgba(61,123,255,.45);transition:transform .15s,box-shadow .15s}
-  .dl:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,255,255,.2),0 18px 50px rgba(61,123,255,.6)}
-  .dl svg{width:20px;height:20px}
-  .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-  .dl.ghost{background:rgba(255,255,255,.06);color:var(--fg);box-shadow:0 0 0 1px rgba(255,255,255,.14)}
-  .dl.ghost:hover{background:rgba(255,255,255,.1);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
-  .small{font-size:13px;color:var(--mute)}
+  .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:end;padding:72px 0 56px}
+  .tag{font-family:var(--mono);font-size:12px;color:var(--mute);letter-spacing:.02em;margin-bottom:28px;display:flex;gap:10px;align-items:center}
+  .tag i{width:7px;height:7px;background:var(--blue);display:inline-block}
+  h1{font-size:clamp(48px,7.4vw,104px);line-height:.9;letter-spacing:-.055em;font-weight:700}
+  h1 em{font-style:normal;color:var(--dim)}
+  .lede{font-size:17px;line-height:1.6;color:var(--mute);max-width:30em}
+  .lede b{color:var(--ink);font-weight:500}
 
-  .stage{position:relative;max-width:620px;margin:64px auto 0;height:300px}
-  .win{position:absolute;inset:0;border-radius:18px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));
-    border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 40px 120px rgba(0,0,0,.6);overflow:hidden;text-align:left}
-  .bar{display:flex;gap:7px;padding:14px 16px;border-bottom:1px solid var(--line)}
-  .bar i{width:11px;height:11px;border-radius:50%;background:#2a2f3d}
-  .zone{margin:16px;height:120px;border:1.5px dashed rgba(255,255,255,.18);border-radius:14px;display:grid;place-items:center;color:var(--mute);font-size:14px;transition:.25s}
-  .stage.over .zone{border-color:var(--blue);background:rgba(61,123,255,.1);color:#c9d6ff}
-  .rows{padding:0 18px}
-  .r{display:flex;align-items:center;gap:10px;font-size:14px;padding:8px 0;color:#cfd6ea;opacity:0;transform:translateY(-6px);transition:.35s}
-  .r.on{opacity:1;transform:none}
-  .r s{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid #39405a;border-top-color:var(--blue);animation:sp .7s linear infinite;text-decoration:none}
-  .r.ok s{animation:none;border:0;background:var(--green);display:grid;place-items:center;font-size:10px;color:#07090f;font-weight:900}
-  .r.ok s::after{content:"✓"}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  .doc{position:absolute;z-index:3;top:-30px;right:-10px;width:56px;height:68px;border-radius:9px;
-    background:linear-gradient(160deg,#0b2a45,#001e36);border:1px solid rgba(49,168,255,.5);display:grid;place-items:center;
-    color:var(--cyan);font-weight:800;font-size:18px;box-shadow:0 14px 30px rgba(0,0,0,.5);opacity:0;transition:all 1s cubic-bezier(.3,.7,.2,1)}
-  .doc.go{opacity:1;top:70px;right:46%}
-  .doc.in{opacity:0;transform:scale(.5)}
+  .dl{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+  .btn{display:inline-flex;align-items:center;gap:12px;padding:14px 18px;border:1px solid var(--line);border-radius:4px;
+    font-family:var(--mono);font-size:13px;transition:border-color .2s,background .2s,color .2s}
+  .btn span{color:var(--dim)}
+  .btn:hover{border-color:rgba(236,235,230,.35)}
+  .btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .btn.main span{color:#6c6b66}
+  .btn.main:hover{background:#fff}
+  .btn svg{width:15px;height:15px}
 
-  .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;max-width:860px;margin:88px auto 0;text-align:left}
-  .f{background:var(--bg);padding:26px}
-  .f h3{font-size:16px;font-weight:650;margin-bottom:6px}
-  .f p{font-size:14.5px;color:var(--mute);line-height:1.5}
-  .f em{font-style:normal;font-size:20px;display:block;margin-bottom:12px}
+  /* demo: uma tela com a borda direita */
+  .demo{position:relative;margin:8px 0 0;aspect-ratio:16/7.2;border:1px solid var(--line);border-radius:6px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0))}
+  .demo .lbl{position:absolute;left:16px;top:14px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .demo .edge{position:absolute;top:0;bottom:0;right:0;width:2px;background:var(--blue);opacity:0;transition:opacity .3s}
+  .demo.hot .edge{opacity:.9}
+  .files{position:absolute;left:9%;top:34%;display:flex;gap:14px}
+  .f{width:92px;height:84px;border:1px solid var(--line);border-radius:5px;background:#141416;display:flex;flex-direction:column;justify-content:flex-end;padding:8px;
+    font-family:var(--mono);font-size:9.5px;color:var(--mute)}
+  .f b{display:block;font-weight:600;color:var(--ink);font-size:11px;margin-bottom:2px}
+  .ghost{position:absolute;z-index:3;width:68px;height:84px;border:1px solid rgba(61,123,255,.7);border-radius:5px;background:#16203a;
+    left:9%;top:34%;opacity:0;font-family:var(--mono);font-size:11px;font-weight:600;display:flex;align-items:flex-end;padding:8px;color:#cfdcff;
+    box-shadow:0 18px 40px rgba(0,0,0,.5);transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1),opacity .2s,transform .3s}
+  .cursor{position:absolute;z-index:4;width:16px;height:16px;left:calc(9% + 40px);top:calc(34% + 50px);opacity:0;
+    transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1),opacity .2s}
+  .island{position:absolute;z-index:2;right:14px;top:12%;width:min(290px,42%);height:76%;border:1px solid var(--line);border-radius:16px;
+    background:rgba(16,16,19,.92);padding:14px;transform:translateX(120%);opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+  .demo.open .island{transform:none;opacity:1}
+  .island .hd{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin-bottom:10px}
+  .island .hd img{width:16px;height:16px;border-radius:4px}
+  .zone{height:34%;border:1px dashed rgba(236,235,230,.2);border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:var(--mute);transition:.2s}
+  .demo.over .zone{border-color:var(--blue);background:rgba(61,123,255,.1);color:#cfdcff}
+  .rows{margin-top:10px;font-family:var(--mono);font-size:11px}
+  .row{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden;padding:7px 4px;border-top:1px solid var(--line);opacity:0;transform:translateY(-4px);transition:.3s}
+  .row.on{opacity:1;transform:none}
+  .row span:last-child{color:var(--mute)}
+  .row .ok{color:#3ddc97}
 
-  .note{max-width:620px;margin:56px auto 0;font-size:14px;color:var(--mute);line-height:1.6;padding:18px 22px;border:1px solid var(--line);border-radius:14px;text-align:left}
-  .note b{color:var(--fg);font-weight:600}
+  /* fatos */
+  .facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin-top:64px}
+  .fact{padding:26px 22px 30px 0;border-right:1px solid var(--line)}
+  .fact+.fact{padding-left:22px}
+  .fact:last-child{border-right:0}
+  .fact .n{font-family:var(--mono);font-size:11px;color:var(--dim);margin-bottom:22px}
+  .fact h3{font-size:17px;font-weight:600;letter-spacing:-.015em;margin-bottom:8px}
+  .fact p{font-size:14px;line-height:1.55;color:var(--mute)}
 
-  footer{max-width:1040px;width:100%;margin:0 auto;padding:28px 24px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;color:#5d6580;border-top:1px solid var(--line)}
-  footer a:hover{color:var(--fg)}
+  .note{margin:48px 0 0;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    font-family:var(--mono);font-size:12px;line-height:1.8;color:var(--mute);display:grid;grid-template-columns:140px 1fr;gap:6px 20px}
+  .note b{color:var(--ink);font-weight:500}
 
-  @media (max-width:720px){
-    .feats{grid-template-columns:1fr}
-    .stage{height:280px;margin-top:48px}
-    .doc.go{right:40%}
+  footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:34px 0 40px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+  footer a:hover{color:var(--ink)}
+
+  @media (max-width:880px){
+    .hero{grid-template-columns:1fr;gap:28px;padding-top:40px}
+    .facts{grid-template-columns:1fr 1fr}
+    .fact:nth-child(2){border-right:0}
+    .fact:nth-child(3){padding-left:0}
+    .fact:nth-child(n+3){border-top:1px solid var(--line)}
+    .demo{aspect-ratio:4/3.4}
+    .files{left:6%;top:24%}
+    .note{grid-template-columns:1fr}
+    .island{width:60%}
+    .row span:last-child{white-space:nowrap}
   }
-  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  @media (max-width:520px){.facts{grid-template-columns:1fr}.fact{border-right:0!important;padding-left:0!important}.fact+.fact{border-top:1px solid var(--line)}.meta span{display:none}}
+  @media (prefers-reduced-motion:reduce){body::before{animation:none}*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="glow"></div><div class="grid"></div>
+<div class="wrap">
 
-<header>
-  <a class="brand" href="./"><img src="icon.png" alt="">PSD para PNG</a>
-  <a class="gh" href="https://github.com/YamamotoDesigner/psd-para-png">
-    <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-    GitHub
-  </a>
-</header>
+  <header>
+    <a class="brand" href="./"><img src="icon.png" alt="">PSD para PNG</a>
+    <nav class="meta"><span>v1.2 · Mac e Windows</span><a href="https://github.com/YamamotoDesigner/psd-para-png">GitHub ↗</a></nav>
+  </header>
 
-<main>
-  <span class="pill"><b></b>Grátis · Mac e Windows · Código aberto</span>
-  <h1>Arraste o PSD.<br><span>Pronto, é PNG.</span></h1>
-  <p class="lede">Nada de abrir e exportar um por um. Solte seus arquivos ou uma pasta inteira e os PNGs aparecem na hora, ao lado dos originais.</p>
-
-  <div class="cta">
-    <div class="btns" id="btns">
-      <a class="dl" id="dl-mac" href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
-        Baixar para Mac
-      </a>
-      <a class="dl ghost" id="dl-win" href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.exe">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.3 10.4 4.3v7.2H3zM11.4 4.1 21 2.8v8.7h-9.6zM3 12.5h7.4v7.2L3 18.7zM11.4 12.5H21v8.7l-9.6-1.3z"/></svg>
-        Baixar para Windows
-      </a>
+  <section class="hero">
+    <div>
+      <div class="tag"><i></i>conversor de PSD que fica escondido</div>
+      <h1>Arraste até<br>a borda.<br><em>Sai PNG.</em></h1>
     </div>
-    <span class="small">macOS 13+ (Apple Silicon e Intel) · Windows 10 e 11 (64 bits)</span>
-  </div>
+    <div>
+      <p class="lede">O app vive escondido no canto da tela. Leve um <b>PSD</b>, uma <b>pasta</b> ou um arquivo com <b>pranchetas</b> até a borda esquerda ou direita, solte na ilha que aparece, e pronto: cada prancheta vira um PNG com o nome dela, na mesma pasta.</p>
+      <div class="dl" id="dl">
+        <a class="btn main" id="mac" href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.dmg">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+          Baixar para Mac <span>.dmg</span>
+        </a>
+        <a class="btn" id="win" href="https://github.com/YamamotoDesigner/psd-para-png/releases/latest/download/PSD-para-PNG.exe">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.3 10.4 4.3v7.2H3zM11.4 4.1 21 2.8v8.7h-9.6zM3 12.5h7.4v7.2L3 18.7zM11.4 12.5H21v8.7l-9.6-1.3z"/></svg>
+          Baixar para Windows <span>.exe</span>
+        </a>
+      </div>
+    </div>
+  </section>
 
-  <div class="stage" id="stage" aria-hidden="true">
-    <div class="doc" id="doc">Ps</div>
-    <div class="win">
-      <div class="bar"><i></i><i></i><i></i></div>
-      <div class="zone">Arraste PSDs ou pastas aqui</div>
+  <div class="demo" id="demo" aria-hidden="true">
+    <div class="lbl">sua tela</div>
+    <div class="files">
+      <div class="f"><b>Ps</b>campanha.psd</div>
+      <div class="f"><b>Ps</b>post-01.psd</div>
+    </div>
+    <div class="ghost" id="ghost">Ps</div>
+    <svg class="cursor" id="cursor" viewBox="0 0 16 16"><path d="M1 1l5 13 2-5 5-2z" fill="#ecebe6" stroke="#0c0c0d" stroke-width="1"/></svg>
+    <div class="edge"></div>
+    <div class="island">
+      <div class="hd"><img src="icon.png" alt="">PSD para PNG</div>
+      <div class="zone">solte aqui</div>
       <div class="rows" id="rows"></div>
     </div>
   </div>
 
-  <div class="feats">
-    <div class="f"><em>⚡</em><h3>Instantâneo</h3><p>Vários arquivos ao mesmo tempo, usando todos os núcleos do processador.</p></div>
-    <div class="f"><em>📁</em><h3>Pastas inteiras</h3><p>Solte uma pasta e ele acha todos os PSDs, até nas subpastas.</p></div>
-    <div class="f"><em>🔒</em><h3>100% local</h3><p>Nada sai do seu computador. Não precisa nem do Photoshop.</p></div>
-  </div>
+  <section class="facts">
+    <div class="fact"><div class="n">01</div><h3>Escondido na borda</h3><p>Não ocupa a tela. A ilha só aparece quando você arrasta algo até o canto esquerdo ou direito.</p></div>
+    <div class="fact"><div class="n">02</div><h3>Uma imagem por prancheta</h3><p>PSD com pranchetas vira uma pasta, com um PNG para cada uma, usando o nome que você deu no Photoshop.</p></div>
+    <div class="fact"><div class="n">03</div><h3>Widget opcional</h3><p>Prefere deixar à vista? Ative um quadradinho na área de trabalho para soltar os arquivos.</p></div>
+    <div class="fact"><div class="n">04</div><h3>Local e grátis</h3><p>Nada sai do seu computador. Não precisa do Photoshop. Código aberto.</p></div>
+  </section>
 
   <div class="note">
-    <b>Primeira vez abrindo?</b> O app é grátis e não tem assinatura paga, então o sistema avisa uma vez:
-    <br><b>Mac:</b> vá em <b>Ajustes do Sistema › Privacidade e Segurança</b> e clique em <b>Abrir Mesmo Assim</b>.
-    <br><b>Windows:</b> na tela azul “O Windows protegeu o computador”, clique em <b>Mais informações › Executar assim mesmo</b>.
+    <b>Primeira vez</b><span>O app não tem assinatura paga, então o sistema avisa uma vez.</span>
+    <b>Mac</b><span>Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim. O app fica na barra de menus.</span>
+    <b>Windows</b><span>“O Windows protegeu o computador” › Mais informações › Executar assim mesmo. O app fica na bandeja, perto do relógio.</span>
   </div>
-</main>
 
-<footer>
-  <span>Feito por <a href="https://github.com/YamamotoDesigner">@YamamotoDesigner</a></span>
-  <span>Photoshop é marca da Adobe. Projeto independente.</span>
-</footer>
+  <footer>
+    <span>por <a href="https://github.com/YamamotoDesigner">@YamamotoDesigner</a></span>
+    <span>macOS 13+ · Windows 10/11 64 bits · Photoshop é marca da Adobe</span>
+  </footer>
+</div>
 
 <script>
 (()=>{
-  if(/Windows/i.test(navigator.userAgent)){
-    const m=document.getElementById('dl-mac'),w=document.getElementById('dl-win');
-    m.classList.add('ghost');w.classList.remove('ghost');w.parentNode.insertBefore(w,m);
+  // No Windows, o botão do Windows vem primeiro e em destaque.
+  if (/Windows/i.test(navigator.userAgent)) {
+    const mac = document.getElementById('mac'), win = document.getElementById('win');
+    mac.classList.remove('main'); win.classList.add('main'); win.parentNode.insertBefore(win, mac);
   }
-})();
-(()=>{
-  const st=document.getElementById('stage'),doc=document.getElementById('doc'),rows=document.getElementById('rows');
-  const names=['banner-home','post-instagram','capa-youtube','logo-final-v3','thumb-blog'];
-  let i=0;
-  function row(n){
-    const r=document.createElement('div');r.className='r';r.innerHTML='<s></s><span></span>';
-    r.lastChild.textContent=n+'.psd';rows.prepend(r);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>r.classList.add('on')));
-    while(rows.children.length>3)rows.lastChild.remove();
-    setTimeout(()=>{r.classList.add('ok');r.lastChild.textContent=n+'.png'},650);
+
+  const demo = document.getElementById('demo'), ghost = document.getElementById('ghost'),
+        cursor = document.getElementById('cursor'), rows = document.getElementById('rows');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const results = [
+    [['campanha/', '3 pranchetas']],
+    [['post-01.png', 'ok']]
+  ];
+  function row(a, b) {
+    const r = document.createElement('div'); r.className = 'row';
+    const x = document.createElement('span'); x.textContent = a;
+    const y = document.createElement('span'); y.textContent = b; if (b === 'ok') y.className = 'ok';
+    r.append(x, y); rows.append(r);
+    requestAnimationFrame(() => requestAnimationFrame(() => r.classList.add('on')));
   }
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){names.slice(0,3).forEach(row);return}
-  function cycle(){
-    const n=names[i++%names.length];
-    doc.className='doc';void doc.offsetWidth;doc.classList.add('go');st.classList.add('over');
-    setTimeout(()=>{doc.classList.add('in');st.classList.remove('over');row(n)},1000);
+  if (reduce) { demo.classList.add('open'); row('campanha/', '3 pranchetas'); row('post-01.png', 'ok'); return; }
+
+  async function loop() {
+    let i = 0;
+    while (true) {
+      const w = demo.clientWidth, h = demo.clientHeight;
+      const src = i % 2 === 0 ? 0 : 106;
+      const startL = w * (w < 600 ? .06 : .09) + src, startT = h * (w < 600 ? .24 : .34);
+      ghost.style.transition = cursor.style.transition = 'none';
+      ghost.style.left = startL + 'px'; ghost.style.top = startT + 'px'; ghost.style.transform = '';
+      cursor.style.left = (startL + 40) + 'px'; cursor.style.top = (startT + 50) + 'px';
+      void ghost.offsetWidth;
+      ghost.style.transition = cursor.style.transition = '';
+      ghost.style.opacity = cursor.style.opacity = 1;
+      await wait(350);
+      // vai até a borda direita
+      ghost.style.left = (w - 76) + 'px'; ghost.style.top = (h * .42) + 'px';
+      cursor.style.left = (w - 36) + 'px'; cursor.style.top = (h * .42 + 50) + 'px';
+      await wait(1150);
+      demo.classList.add('hot', 'open');
+      await wait(450);
+      // entra na ilha
+      const isl = demo.querySelector('.island');
+      const zx = w - 14 - isl.offsetWidth / 2 - 34, zy = isl.offsetTop + isl.offsetHeight * .14;
+      ghost.style.left = zx + 'px'; ghost.style.top = zy + 'px';
+      cursor.style.left = (zx + 40) + 'px'; cursor.style.top = (zy + 50) + 'px';
+      demo.classList.remove('hot');
+      await wait(900);
+      demo.classList.add('over');
+      await wait(350);
+      ghost.style.opacity = 0; ghost.style.transform = 'scale(.7)'; cursor.style.opacity = 0;
+      demo.classList.remove('over');
+      results[i % 2].forEach(([a, b]) => row(a, b));
+      await wait(2200);
+      if (i % 2 === 1) {
+        demo.classList.remove('open');
+        await wait(600);
+        rows.innerHTML = '';
+        await wait(500);
+      }
+      i++;
+    }
   }
-  cycle();setInterval(cycle,2400);
+  loop();
 })();
 </script>
 </body>

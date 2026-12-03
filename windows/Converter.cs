@@ -231,7 +231,7 @@ internal static class Cli
             string line = outcome switch
             {
                 Outcome.Saved s => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(s.FilePath)}",
-                Outcome.Boards b => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(b.FolderPath)}\\ ({b.Count} pranchetas)",
+                Outcome.Boards b => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(b.FolderPath)}\\ ({b.Count} prancheta{(b.Count == 1 ? "" : "s")})",
                 Outcome.Failed x => $"ERRO {Path.GetFileName(f)}: {x.Message}",
                 _ => ""
             };

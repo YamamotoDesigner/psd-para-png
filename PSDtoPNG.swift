@@ -650,7 +650,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     func install() {
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "photo.on.rectangle.angled", accessibilityDescription: "PSD para PNG")
+        let image = NSImage(named: "MenuIcon")
+            ?? NSImage(systemSymbolName: "arrow.right.square", accessibilityDescription: "PSD para PNG")
         image?.isTemplate = true
         status.button?.image = image
 
@@ -726,7 +727,7 @@ enum CLI {
         for f in files {
             switch Converter.export(f) {
             case .file(let u): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)")
-            case .folder(let u, let n): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)/ (\(n) pranchetas)")
+            case .folder(let u, let n): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)/ (\(n) prancheta\(n == 1 ? "" : "s"))")
             case .failed(let m): print("ERRO \(f.lastPathComponent): \(m)"); failed = true
             }
         }

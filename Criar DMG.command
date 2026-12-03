@@ -46,6 +46,7 @@ if [ -f AppIcon.png ]; then
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 
+cp MenuIcon.png MenuIcon@2x.png "$APP/Contents/Resources/" 2>/dev/null || true
 codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
 
 echo "→ Gerando DMG..."
