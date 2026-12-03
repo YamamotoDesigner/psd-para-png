@@ -1,7 +1,8 @@
-name: Gerar instaladores
+name: Testar e gerar instaladores
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -13,8 +14,18 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Testar exportação (PSD inteiro e pranchetas)
+        run: |
+          xcrun swiftc -O -parse-as-library -target arm64-apple-macos13.0 PSDtoPNG.swift -o /tmp/psdtopng
+          mkdir -p /tmp/t && cp tests/fixtures/*.psd /tmp/t/
+          /tmp/psdtopng --export /tmp/t
+          python3 -m pip install --quiet --break-system-packages psd-tools numpy pillow || python3 -m pip install --quiet psd-tools numpy pillow
+          python3 tests/verify.py /tmp/t
+
       - name: Compilar app e gerar DMG
         run: bash "Criar DMG.command"
+
       - uses: actions/upload-artifact@v4
         with:
           name: mac
@@ -27,14 +38,33 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Compilar .exe
         run: dotnet publish windows/PSDparaPNG.csproj -c Release -o out
+
+      - name: Testar exportação (PSD inteiro e pranchetas)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "t"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item tests/fixtures/*.psd $dir
+          $p = Start-Process out/PSD-para-PNG.exe -ArgumentList "--export", "`"$dir`"" -Wait -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP/log.txt"
+          Get-Content "$env:RUNNER_TEMP/log.txt"
+          Write-Host "Código de saída: $($p.ExitCode)"
+          pip install --quiet psd-tools numpy pillow
+          python tests/verify.py $dir
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: out/PSD-para-PNG.exe
 
   release:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: [mac, windows]
     runs-on: ubuntu-latest
     steps:
@@ -47,8 +77,11 @@ jobs:
           files: |
             PSD-para-PNG.dmg
             PSD-para-PNG.exe
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1' }}
-          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2' }}
+          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2' }}
+          make_latest: true
           body: |
-            **Mac:** baixe o `PSD-para-PNG.dmg`, abra e arraste o app para Aplicativos (macOS 13+, Apple Silicon e Intel).
-            **Windows:** baixe o `PSD-para-PNG.exe` e abra. Não precisa instalar (Windows 10 e 11, 64 bits).
+            **Novidades:** ilha lateral que aparece ao arrastar arquivos até a borda da tela, exportação por prancheta e widget de área de trabalho.
+
+            **Mac:** baixe o `PSD-para-PNG.dmg`, abra e arraste o app para Aplicativos (macOS 13+, Apple Silicon e Intel). O app fica na barra de menus.
+            **Windows:** baixe o `PSD-para-PNG.exe` e abra. Não precisa instalar (Windows 10 e 11, 64 bits). O app fica na bandeja, perto do relógio.

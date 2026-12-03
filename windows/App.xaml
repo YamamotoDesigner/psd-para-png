@@ -1,7 +1,7 @@
 <Application x:Class="PsdParaPng.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Startup="OnStartup">
+             Startup="OnStartup" ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
     <Style TargetType="Button">
       <Setter Property="Foreground" Value="#EEF2FF"/>

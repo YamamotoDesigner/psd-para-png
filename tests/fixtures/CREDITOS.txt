@@ -1,0 +1,2 @@
+Arquivos de teste copiados do projeto psd-tools (licença MIT):
+https://github.com/psd-tools/psd-tools/tree/main/tests/psd_files

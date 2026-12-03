@@ -4,13 +4,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>PSD-para-PNG</AssemblyName>
     <RootNamespace>PsdParaPng</RootNamespace>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
     <Product>PSD para PNG</Product>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
 
     <!-- Um único .exe, sem precisar instalar nada -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -24,6 +25,12 @@
 
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-x64" Version="14.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Só usamos o ícone da bandeja do WinForms; evita conflito de nomes com o WPF -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
   </ItemGroup>
 
   <ItemGroup>
