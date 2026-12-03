@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")"
 
 APP_NAME="PSD para PNG"
-VERSION="1.0"
+VERSION="1.1"
 BUILD="build-dmg"
 APP="$BUILD/$APP_NAME.app"
 DMG="PSD-para-PNG.dmg"

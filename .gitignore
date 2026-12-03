@@ -2,3 +2,6 @@ build/
 build-dmg/
 *.dmg
 .DS_Store
+bin/
+obj/
+out/

@@ -1,4 +1,4 @@
-name: Gerar DMG
+name: Gerar instaladores
 
 on:
   push:
@@ -9,20 +9,46 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  mac:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Compilar app e gerar DMG
         run: bash "Criar DMG.command"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: PSD-para-PNG.dmg
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Compilar .exe
+        run: dotnet publish windows/PSDparaPNG.csproj -c Release -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/PSD-para-PNG.exe
+
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
       - name: Publicar na página de Releases
         uses: softprops/action-gh-release@v2
         with:
-          files: PSD-para-PNG.dmg
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
-          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
+          files: |
+            PSD-para-PNG.dmg
+            PSD-para-PNG.exe
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1' }}
+          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1' }}
           body: |
-            Baixe o **PSD-para-PNG.dmg**, abra e arraste o app para Aplicativos.
-            Funciona em Macs com Apple Silicon e Intel (macOS 13 ou mais recente).
+            **Mac:** baixe o `PSD-para-PNG.dmg`, abra e arraste o app para Aplicativos (macOS 13+, Apple Silicon e Intel).
+            **Windows:** baixe o `PSD-para-PNG.exe` e abra. Não precisa instalar (Windows 10 e 11, 64 bits).
