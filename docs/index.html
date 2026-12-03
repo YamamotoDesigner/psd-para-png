@@ -66,10 +66,29 @@
   .f{width:92px;height:84px;border:1px solid var(--line);border-radius:5px;background:#141416;display:flex;flex-direction:column;justify-content:flex-end;padding:8px;
     font-family:var(--mono);font-size:9.5px;color:var(--mute)}
   .f b{display:block;font-weight:600;color:var(--ink);font-size:11px;margin-bottom:2px}
-  .ghost{position:absolute;z-index:3;width:68px;height:84px;border:1px solid rgba(61,123,255,.7);border-radius:5px;background:#16203a;
-    left:9%;top:34%;opacity:0;font-family:var(--mono);font-size:11px;font-weight:600;display:flex;align-items:flex-end;padding:8px;color:#cfdcff;
-    box-shadow:0 18px 40px rgba(0,0,0,.5);transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1),opacity .2s,transform .3s}
-  .cursor{position:absolute;z-index:4;width:16px;height:16px;left:calc(9% + 40px);top:calc(34% + 50px);opacity:0;
+  .f{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:opacity .25s,border-color .2s}
+  .f:hover{border-color:rgba(236,235,230,.3)}
+  .f small{display:block;margin-top:3px;font-size:9px;color:var(--dim)}
+  .f.away{opacity:.25}
+  .f.done{opacity:0;pointer-events:none}
+  .drag{position:absolute;z-index:6;pointer-events:none;width:92px;height:84px;border:1px solid var(--blue);border-radius:5px;background:#16203a;
+    display:flex;flex-direction:column;justify-content:flex-end;padding:8px;font-family:var(--mono);font-size:9.5px;color:#cfdcff;
+    box-shadow:0 22px 50px rgba(0,0,0,.55);transform:rotate(-3deg);transition:transform .2s}
+  .drag b{display:block;font-weight:600;color:#fff;font-size:11px;margin-bottom:2px}
+  .drag.back{transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s cubic-bezier(.2,.8,.2,1),transform .2s}
+  .drag.in{transform:scale(.6);opacity:0;transition:transform .25s,opacity .25s}
+  .hint{position:absolute;left:16px;bottom:14px;font-family:var(--mono);font-size:11px;color:var(--mute);transition:opacity .3s}
+  .hint span{display:inline-block;color:var(--blue);animation:nudge 1.4s ease-in-out infinite}
+  @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(6px)}}
+  .demo.touched .hint{opacity:0}
+  .reset{color:var(--blue);cursor:pointer}
+  .reset:hover{text-decoration:underline}
+  .row .spin{display:inline-block;width:9px;height:9px;border:1.5px solid var(--dim);border-top-color:var(--blue);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .demo.real{outline:1px dashed rgba(61,123,255,.5);outline-offset:-6px}
+  .ghost{position:absolute;z-index:3;width:92px;height:84px;border:1px dashed rgba(61,123,255,.55);border-radius:5px;background:rgba(22,32,58,.45);
+    left:9%;top:34%;opacity:0;pointer-events:none;font-family:var(--mono);font-size:11px;font-weight:600;display:flex;align-items:flex-end;padding:8px;color:rgba(207,220,255,.7);transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1),opacity .2s,transform .3s}
+  .cursor{position:absolute;z-index:4;width:16px;height:16px;left:calc(9% + 40px);top:calc(34% + 50px);opacity:0;pointer-events:none;
     transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1),opacity .2s}
   .island{position:absolute;z-index:2;right:14px;top:12%;width:min(290px,42%);height:76%;border:1px solid var(--line);border-radius:16px;
     background:rgba(16,16,19,.92);padding:14px;transform:translateX(120%);opacity:0;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
@@ -144,16 +163,17 @@
     </div>
   </section>
 
-  <div class="demo" id="demo" aria-hidden="true">
-    <div class="lbl">sua tela</div>
-    <div class="files">
-      <div class="f"><b>Ps</b>campanha.psd</div>
-      <div class="f"><b>Ps</b>post-01.psd</div>
+  <div class="demo" id="demo">
+    <div class="lbl">sua tela <span id="reset" class="reset" hidden>· recomeçar</span></div>
+    <div class="files" id="files">
+      <div class="f" data-name="campanha" data-boards="3"><b>Ps</b>campanha.psd<small>3 pranchetas</small></div>
+      <div class="f" data-name="post-01"><b>Ps</b>post-01.psd</div>
     </div>
-    <div class="ghost" id="ghost">Ps</div>
-    <svg class="cursor" id="cursor" viewBox="0 0 16 16"><path d="M1 1l5 13 2-5 5-2z" fill="#ecebe6" stroke="#0c0c0d" stroke-width="1"/></svg>
+    <div class="ghost" id="ghost" aria-hidden="true">Ps</div>
+    <svg class="cursor" id="cursor" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1l5 13 2-5 5-2z" fill="#ecebe6" stroke="#0c0c0d" stroke-width="1"/></svg>
+    <div class="hint" id="hint">experimente: arraste um arquivo até a borda <span>→</span></div>
     <div class="edge"></div>
-    <div class="island">
+    <div class="island" id="island">
       <div class="hd"><img src="icon.png" alt="">PSD para PNG</div>
       <div class="zone">solte aqui</div>
       <div class="rows" id="rows"></div>
@@ -188,64 +208,164 @@
   }
 
   const demo = document.getElementById('demo'), ghost = document.getElementById('ghost'),
-        cursor = document.getElementById('cursor'), rows = document.getElementById('rows');
+        cursor = document.getElementById('cursor'), rows = document.getElementById('rows'),
+        island = document.getElementById('island'), reset = document.getElementById('reset');
+  const cards = [...demo.querySelectorAll('.f')];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const results = [
-    [['campanha/', '3 pranchetas']],
-    [['post-01.png', 'ok']]
-  ];
-  function row(a, b) {
-    const r = document.createElement('div'); r.className = 'row';
-    const x = document.createElement('span'); x.textContent = a;
-    const y = document.createElement('span'); y.textContent = b; if (b === 'ok') y.className = 'ok';
-    r.append(x, y); rows.append(r);
-    requestAnimationFrame(() => requestAnimationFrame(() => r.classList.add('on')));
-  }
-  if (reduce) { demo.classList.add('open'); row('campanha/', '3 pranchetas'); row('post-01.png', 'ok'); return; }
+  let touched = false, hold = 0, hintRun = 0;
 
-  async function loop() {
-    let i = 0;
-    while (true) {
-      const w = demo.clientWidth, h = demo.clientHeight;
-      const src = i % 2 === 0 ? 0 : 106;
-      const startL = w * (w < 600 ? .06 : .09) + src, startT = h * (w < 600 ? .24 : .34);
+  // ---------- ilha ----------
+  const open = () => demo.classList.add('open');
+  function maybeClose() {
+    setTimeout(() => { if (Date.now() > hold && !dragging) demo.classList.remove('open', 'over'); }, 60);
+  }
+  function holdFor(ms) { hold = Math.max(hold, Date.now() + ms); setTimeout(maybeClose, ms + 20); }
+
+  function addRow(name, result) {
+    const r = document.createElement('div'); r.className = 'row';
+    const a = document.createElement('span'); a.textContent = name;
+    const b = document.createElement('span'); b.innerHTML = '<i class="spin"></i>';
+    r.append(a, b); rows.prepend(r);
+    while (rows.children.length > 4) rows.lastChild.remove();
+    requestAnimationFrame(() => requestAnimationFrame(() => r.classList.add('on')));
+    setTimeout(() => {
+      a.textContent = result.name;
+      b.textContent = result.info; if (result.info === 'ok') b.className = 'ok';
+    }, 650);
+  }
+  function convert(card) {
+    const n = card.dataset.name, boards = +card.dataset.boards || 0;
+    addRow(n + '.psd', boards ? { name: n + '/', info: boards + ' pranchetas' } : { name: n + '.png', info: 'ok' });
+    card.classList.add('done');
+    if (cards.every(c => c.classList.contains('done'))) reset.hidden = false;
+  }
+
+  // ---------- dica (sombra que mostra o caminho) ----------
+  function stopHint() {
+    hintRun++;
+    ghost.style.opacity = cursor.style.opacity = 0;
+    if (!dragging) { demo.classList.remove('hot', 'over'); if (Date.now() > hold) demo.classList.remove('open'); }
+  }
+  async function hint() {
+    const run = ++hintRun;
+    const alive = () => run === hintRun;
+    await wait(900);
+    while (alive()) {
+      const card = cards.find(c => !c.classList.contains('done'));
+      if (!card) return;
+      const d = demo.getBoundingClientRect(), c = card.getBoundingClientRect();
+      const w = d.width, h = d.height, sl = c.left - d.left, st = c.top - d.top;
       ghost.style.transition = cursor.style.transition = 'none';
-      ghost.style.left = startL + 'px'; ghost.style.top = startT + 'px'; ghost.style.transform = '';
-      cursor.style.left = (startL + 40) + 'px'; cursor.style.top = (startT + 50) + 'px';
+      ghost.style.left = sl + 'px'; ghost.style.top = st + 'px'; ghost.style.transform = '';
+      cursor.style.left = (sl + 46) + 'px'; cursor.style.top = (st + 48) + 'px';
       void ghost.offsetWidth;
       ghost.style.transition = cursor.style.transition = '';
-      ghost.style.opacity = cursor.style.opacity = 1;
-      await wait(350);
-      // vai até a borda direita
-      ghost.style.left = (w - 76) + 'px'; ghost.style.top = (h * .42) + 'px';
-      cursor.style.left = (w - 36) + 'px'; cursor.style.top = (h * .42 + 50) + 'px';
-      await wait(1150);
+      ghost.style.opacity = 1; cursor.style.opacity = .8;
+      await wait(400); if (!alive()) return;
+      ghost.style.left = (w - 100) + 'px'; ghost.style.top = (h * .42) + 'px';
+      cursor.style.left = (w - 50) + 'px'; cursor.style.top = (h * .42 + 48) + 'px';
+      await wait(1200); if (!alive()) return;
       demo.classList.add('hot', 'open');
-      await wait(450);
-      // entra na ilha
-      const isl = demo.querySelector('.island');
-      const zx = w - 14 - isl.offsetWidth / 2 - 34, zy = isl.offsetTop + isl.offsetHeight * .14;
+      await wait(450); if (!alive()) return;
+      const i = island.getBoundingClientRect();
+      const zx = i.left - d.left + i.width / 2 - 46, zy = i.top - d.top + i.height * .12;
       ghost.style.left = zx + 'px'; ghost.style.top = zy + 'px';
-      cursor.style.left = (zx + 40) + 'px'; cursor.style.top = (zy + 50) + 'px';
+      cursor.style.left = (zx + 46) + 'px'; cursor.style.top = (zy + 48) + 'px';
       demo.classList.remove('hot');
-      await wait(900);
+      await wait(900); if (!alive()) return;
       demo.classList.add('over');
-      await wait(350);
-      ghost.style.opacity = 0; ghost.style.transform = 'scale(.7)'; cursor.style.opacity = 0;
+      await wait(400); if (!alive()) return;
+      ghost.style.opacity = cursor.style.opacity = 0;
       demo.classList.remove('over');
-      results[i % 2].forEach(([a, b]) => row(a, b));
-      await wait(2200);
-      if (i % 2 === 1) {
-        demo.classList.remove('open');
-        await wait(600);
-        rows.innerHTML = '';
-        await wait(500);
-      }
-      i++;
+      await wait(700); if (!alive()) return;
+      demo.classList.remove('open');
+      await wait(touched ? 4000 : 1800);
     }
   }
-  loop();
+
+  // ---------- arrastar de verdade ----------
+  let dragging = null;
+  function near(x, w) {
+    const i = island.getBoundingClientRect(), d = demo.getBoundingClientRect();
+    return x > w - 70 || (demo.classList.contains('open') && x > i.left - d.left - 50);
+  }
+  function overIsland(cx, cy) {
+    if (!demo.classList.contains('open')) return false;
+    const i = island.getBoundingClientRect();
+    return cx >= i.left && cx <= i.right && cy >= i.top && cy <= i.bottom;
+  }
+  cards.forEach(card => card.addEventListener('pointerdown', e => {
+    if (card.classList.contains('done')) return;
+    e.preventDefault();
+    touched = true; demo.classList.add('touched'); stopHint();
+    const d = demo.getBoundingClientRect(), c = card.getBoundingClientRect();
+    const el = document.createElement('div'); el.className = 'drag'; el.innerHTML = card.innerHTML;
+    el.querySelector('small')?.remove();
+    demo.append(el);
+    dragging = { card, el, dx: e.clientX - c.left, dy: e.clientY - c.top, home: { x: c.left - d.left, y: c.top - d.top } };
+    card.classList.add('away');
+    move(e);
+    card.setPointerCapture?.(e.pointerId);
+  }));
+  function move(e) {
+    if (!dragging) return;
+    const d = demo.getBoundingClientRect();
+    const x = e.clientX - d.left, y = e.clientY - d.top;
+    dragging.el.style.left = (x - dragging.dx) + 'px'; dragging.el.style.top = (y - dragging.dy) + 'px';
+    const isNear = near(x, d.width);
+    demo.classList.toggle('hot', x > d.width - 70);
+    if (isNear) open(); else if (Date.now() > hold) demo.classList.remove('open');
+    demo.classList.toggle('over', overIsland(e.clientX, e.clientY));
+  }
+  function end(e) {
+    if (!dragging) return;
+    const { card, el, home } = dragging;
+    const hit = overIsland(e.clientX, e.clientY);
+    dragging = null;
+    demo.classList.remove('hot', 'over');
+    if (hit) {
+      el.classList.add('in'); setTimeout(() => el.remove(), 260);
+      convert(card); holdFor(3500);
+    } else {
+      el.classList.add('back'); el.style.left = home.x + 'px'; el.style.top = home.y + 'px'; el.style.transform = 'none';
+      setTimeout(() => { el.remove(); card.classList.remove('away'); }, 360);
+      maybeClose();
+    }
+    if (!reduce) setTimeout(() => { if (!dragging && hintRun) hint(); }, 6000);
+  }
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+
+  // ---------- arquivos de verdade, vindos do computador ----------
+  demo.addEventListener('dragover', e => {
+    if (![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    touched = true; demo.classList.add('touched', 'real'); stopHint(); open();
+    demo.classList.toggle('over', overIsland(e.clientX, e.clientY));
+  });
+  demo.addEventListener('dragleave', e => {
+    if (e.target === demo && !demo.contains(e.relatedTarget)) { demo.classList.remove('real', 'over'); maybeClose(); }
+  });
+  demo.addEventListener('drop', e => {
+    e.preventDefault();
+    demo.classList.remove('real', 'over');
+    [...e.dataTransfer.files].slice(0, 4).forEach(f => {
+      const base = f.name.replace(/\.[^.]+$/, '');
+      const isPsd = /\.ps[db]$/i.test(f.name);
+      addRow(f.name, isPsd ? { name: base + '.png', info: 'no app ✓' } : { name: f.name, info: 'não é PSD' });
+    });
+    holdFor(4500);
+  });
+
+  reset.addEventListener('click', () => {
+    cards.forEach(c => c.classList.remove('done', 'away'));
+    rows.innerHTML = ''; reset.hidden = true; demo.classList.remove('open');
+    if (!reduce) hint();
+  });
+
+  if (!reduce) hint();
 })();
 </script>
 </body>
