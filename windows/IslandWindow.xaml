@@ -17,6 +17,7 @@
       <Grid Margin="16">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
           <RowDefinition Height="128"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
@@ -28,7 +29,12 @@
           <TextBlock Text="PSD para PNG" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </DockPanel>
 
-        <Grid Grid.Row="1">
+        <Border x:Name="NoticeBox" Grid.Row="1" Visibility="Collapsed" CornerRadius="10"
+                Background="#243D7BFF" Padding="10,8" Margin="0,0,0,12">
+          <TextBlock x:Name="NoticeText" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        </Border>
+
+        <Grid Grid.Row="2">
           <Rectangle x:Name="DropRect" RadiusX="16" RadiusY="16" Fill="#10141F"
                      Stroke="#33394D" StrokeThickness="1.5" StrokeDashArray="4 3"/>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -39,7 +45,7 @@
           </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="2" Margin="0,12,0,0">
+        <Grid Grid.Row="3" Margin="0,12,0,0">
           <TextBlock Text="Os PNGs ficam ao lado dos PSDs.&#x0a;Pranchetas viram uma pasta." TextAlignment="Center"
                      Foreground="#8B93AD" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Visibility="{Binding EmptyVisibility}"/>

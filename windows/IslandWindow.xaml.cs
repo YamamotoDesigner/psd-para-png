@@ -27,6 +27,21 @@ public partial class IslandWindow : Window
         if (until > _holdUntil) _holdUntil = until;
     }
 
+    public void Notify(string text)
+    {
+        NoticeText.Text = text;
+        NoticeBox.Visibility = Visibility.Visible;
+        ShowManually();
+        Hold(6);
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (NoticeText.Text == text) NoticeBox.Visibility = Visibility.Collapsed;
+        };
+        timer.Start();
+    }
+
     public void ShowManually()
     {
         var screen = WF.Screen.PrimaryScreen ?? WF.Screen.AllScreens[0];

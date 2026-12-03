@@ -66,10 +66,33 @@ public partial class App : Application
             ShowIsland();
         }));
 
-        var startupFiles = args.Where(a => a != "--background").ToArray();
+        var startupFiles = args.Where(a => a != "--background" && a != "--updated").ToArray();
         if (startupFiles.Length > 0) Converter.Instance.Handle(startupFiles);
-        if (!args.Contains("--background")) ShowIsland();
+
+        // Acabou de atualizar? Avisa na ilha.
+        if (_settings.UpdatedTo is { } updated)
+        {
+            _settings.UpdatedTo = null;
+            _settings.Save();
+            _island.Notify($"Atualizado para a versão {Updater.CurrentText}");
+        }
+        else if (!args.Contains("--background"))
+        {
+            ShowIsland();
+        }
+
+        // Procura atualização 15 s depois de abrir e a cada 6 horas.
+        var updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        updateTimer.Tick += async (_, _) =>
+        {
+            updateTimer.Interval = TimeSpan.FromHours(6);
+            await CheckUpdates(false);
+        };
+        updateTimer.Start();
     }
+
+    private Task CheckUpdates(bool manual) =>
+        Updater.Check(manual, _settings, text => _island?.Notify(text), Quit);
 
     public void ShowIsland() => _island?.ShowManually();
 
@@ -97,15 +120,24 @@ public partial class App : Application
         var show = new WF.ToolStripMenuItem("Mostrar ilha", null, (_, _) => ShowIsland());
         var widget = new WF.ToolStripMenuItem("Widget na área de trabalho", null, (_, _) => SetWidget(!WidgetOn));
         var autostart = new WF.ToolStripMenuItem("Iniciar com o Windows", null, (_, _) => AutoStart.Set(!AutoStart.IsOn));
+        var check = new WF.ToolStripMenuItem("Procurar atualizações…", null, async (_, _) => await CheckUpdates(true));
+        var autoUpdate = new WF.ToolStripMenuItem("Atualizar automaticamente", null, (_, _) =>
+        {
+            _settings.AutoUpdate = !_settings.AutoUpdate;
+            _settings.Save();
+        });
+        var version = new WF.ToolStripMenuItem($"Versão {Updater.CurrentText}") { Enabled = false };
         var quit = new WF.ToolStripMenuItem("Sair", null, (_, _) => Quit());
         menu.Items.AddRange(new WF.ToolStripItem[]
         {
-            hint, new WF.ToolStripSeparator(), show, widget, autostart, new WF.ToolStripSeparator(), quit
+            hint, new WF.ToolStripSeparator(), show, widget, autostart, new WF.ToolStripSeparator(),
+            check, autoUpdate, version, new WF.ToolStripSeparator(), quit
         });
         menu.Opening += (_, _) =>
         {
             widget.Checked = WidgetOn;
             autostart.Checked = AutoStart.IsOn;
+            autoUpdate.Checked = _settings.AutoUpdate;
         };
 
         var iconStream = GetResourceStream(new Uri("pack://application:,,,/AppIcon.ico"))?.Stream;

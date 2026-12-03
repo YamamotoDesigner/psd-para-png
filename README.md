@@ -17,6 +17,7 @@ Um app que fica escondido na borda da tela. Arraste PSDs (ou pastas) até o cant
 - **Ilha lateral**: escondida o tempo todo; aparece só quando você arrasta arquivos até a borda esquerda ou direita da tela.
 - **Widget** (opcional): um quadrado na área de trabalho para soltar arquivos. Ative pelo ícone do app.
 - O app fica na **barra de menus** (Mac) ou na **bandeja** perto do relógio (Windows): mostrar a ilha, widget, abrir ao iniciar, sair.
+- **Atualização automática**: o app procura versão nova ao abrir e a cada 6 horas, troca sozinho e reabre (dá para desligar no menu).
 - Tudo local, vários arquivos em paralelo, sem precisar do Photoshop.
 
 ## Instalar

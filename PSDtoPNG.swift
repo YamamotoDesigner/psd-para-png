@@ -379,6 +379,7 @@ final class MovableHostingView<Content: View>: NSHostingView<Content> {
 
 final class IslandState: ObservableObject {
     @Published var targeted = false
+    @Published var notice: String?
 }
 
 struct IslandView: View {
@@ -395,6 +396,16 @@ struct IslandView: View {
                     ProgressView().controlSize(.small)
                     Text("\(converter.pending)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
+            }
+
+            if let notice = state.notice {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.brand)
+                    Text(notice).font(.system(size: 12, weight: .medium))
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.brand.opacity(0.14)))
             }
 
             ZStack {
@@ -465,6 +476,16 @@ final class IslandController {
 
     func hold(_ seconds: TimeInterval) {
         holdUntil = max(holdUntil, Date().addingTimeInterval(seconds))
+    }
+
+    func notify(_ text: String) {
+        state.notice = text
+        showManually()
+        hold(6)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if self?.state.notice == text { self?.state.notice = nil }
+        }
     }
 
     func showManually() {
@@ -640,6 +661,140 @@ final class WidgetController {
     }
 }
 
+// MARK: - Atualização automática
+
+/// Consulta a última versão no GitHub, baixa o DMG, troca o app e reabre.
+@MainActor
+final class Updater {
+    static let shared = Updater()
+
+    private struct Release: Decodable {
+        struct Asset: Decodable { let name: String; let browser_download_url: URL }
+        let tag_name: String
+        let assets: [Asset]
+    }
+
+    private let api = URL(string: "https://api.github.com/repos/YamamotoDesigner/psd-para-png/releases/latest")!
+    private let page = URL(string: "https://yamamotodesigner.github.io/psd-para-png/")!
+    private var timer: Timer?
+    private var busy = false
+
+    var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+
+    var autoUpdate: Bool {
+        get { UserDefaults.standard.object(forKey: "autoUpdate") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "autoUpdate") }
+    }
+
+    func start() {
+        // Acabou de atualizar? Avisa na ilha.
+        if let updated = UserDefaults.standard.string(forKey: "updatedTo") {
+            UserDefaults.standard.removeObject(forKey: "updatedTo")
+            if updated == current { IslandController.shared.notify("Atualizado para a versão \(current)") }
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            self?.check(manual: false)
+        }
+        let t = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.check(manual: false) }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func check(manual: Bool) {
+        guard !busy else { return }
+        if !manual && !autoUpdate { return }
+        busy = true
+        Task { @MainActor in
+            defer { self.busy = false }
+            do {
+                var request = URLRequest(url: api)
+                request.setValue("PSD-para-PNG", forHTTPHeaderField: "User-Agent")
+                request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+                let (data, _) = try await URLSession.shared.data(for: request)
+                let release = try JSONDecoder().decode(Release.self, from: data)
+                let latest = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+                guard Updater.isNewer(latest, than: current),
+                      let asset = release.assets.first(where: { $0.name.lowercased().hasSuffix(".dmg") }) else {
+                    if manual { alert("Você já tem a versão mais recente (\(current)).") }
+                    return
+                }
+                if manual { IslandController.shared.notify("Baixando a versão \(latest)…") }
+                try await install(asset.browser_download_url, version: latest)
+            } catch {
+                if manual { alert("Não consegui procurar atualizações agora. Verifique a internet e tente de novo.") }
+            }
+        }
+    }
+
+    nonisolated static func isNewer(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }
+        let y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+
+    private func install(_ url: URL, version: String) async throws {
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("psdparapng-update-\(UUID().uuidString)")
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        let (downloaded, _) = try await URLSession.shared.download(from: url)
+        let dmg = work.appendingPathComponent("update.dmg")
+        try fm.moveItem(at: downloaded, to: dmg)
+
+        // Espera terminar qualquer conversão em andamento.
+        while Converter.shared.pending > 0 { try await Task.sleep(nanoseconds: 2_000_000_000) }
+
+        let target = Bundle.main.bundleURL
+        guard fm.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
+            NSWorkspace.shared.open(page)   // sem permissão para trocar o app: abre o site
+            return
+        }
+
+        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let app = q(target.path), old = q(target.path + ".old")
+        let script = """
+        #!/bin/bash
+        while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.3; done
+        MNT=$(mktemp -d)
+        if hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" \(q(dmg.path)) >/dev/null; then
+          NEW=$(find "$MNT" -maxdepth 1 -name "*.app" | head -1)
+          if [ -n "$NEW" ]; then
+            rm -rf \(old)
+            if mv \(app) \(old) && ditto "$NEW" \(app); then rm -rf \(old); else rm -rf \(app); mv \(old) \(app); fi
+            xattr -dr com.apple.quarantine \(app) 2>/dev/null
+          fi
+          hdiutil detach "$MNT" -quiet
+        fi
+        open \(app)
+        rm -rf \(q(work.path))
+        """
+        let scriptURL = work.appendingPathComponent("update.sh")
+        try script.write(to: scriptURL, atomically: true, encoding: .utf8)
+
+        UserDefaults.standard.set(version, forKey: "updatedTo")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = ["-c", "nohup /bin/bash \(q(scriptURL.path)) >/dev/null 2>&1 &"]
+        try p.run()
+        p.waitUntilExit()
+        NSApp.terminate(nil)
+    }
+
+    private func alert(_ text: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "PSD para PNG"
+        a.informativeText = text
+        a.runModal()
+    }
+}
+
 // MARK: - Barra de menus
 
 @MainActor
@@ -647,6 +802,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var item: NSStatusItem?
     private let widgetItem = NSMenuItem(title: "Widget na área de trabalho", action: #selector(StatusMenu.toggleWidget), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Abrir ao iniciar o Mac", action: #selector(StatusMenu.toggleLogin), keyEquivalent: "")
+    private let autoUpdateItem = NSMenuItem(title: "Atualizar automaticamente", action: #selector(StatusMenu.toggleAutoUpdate), keyEquivalent: "")
 
     func install() {
         let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -668,6 +824,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(.separator())
+        let check = NSMenuItem(title: "Procurar atualizações…", action: #selector(StatusMenu.checkUpdates), keyEquivalent: "")
+        check.target = self
+        menu.addItem(check)
+        autoUpdateItem.target = self
+        menu.addItem(autoUpdateItem)
+        let version = NSMenuItem(title: "Versão \(Updater.shared.current)", action: nil, keyEquivalent: "")
+        version.isEnabled = false
+        menu.addItem(version)
+        menu.addItem(.separator())
         let quit = NSMenuItem(title: "Sair", action: #selector(StatusMenu.quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -679,7 +844,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         widgetItem.state = WidgetController.shared.isOn ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        autoUpdateItem.state = Updater.shared.autoUpdate ? .on : .off
     }
+
+    @objc func checkUpdates() { Updater.shared.check(manual: true) }
+    @objc func toggleAutoUpdate() { Updater.shared.autoUpdate.toggle() }
 
     @objc func showIsland() { IslandController.shared.showManually() }
     @objc func toggleWidget() { WidgetController.shared.toggle() }
@@ -705,7 +874,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusMenu.install()
         WidgetController.shared.restore()
         Converter.shared.onBatchFinished = { IslandController.shared.hold(3) }
-        IslandController.shared.showManually()
+        if UserDefaults.standard.string(forKey: "updatedTo") == nil { IslandController.shared.showManually() }
+        Updater.shared.start()
     }
 
     // Arquivos abertos pelo Finder ("Abrir com") ou soltos no ícone do app.

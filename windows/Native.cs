@@ -67,6 +67,8 @@ internal sealed class Settings
     public bool Widget { get; set; }
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
+    public bool AutoUpdate { get; set; } = true;
+    public string? UpdatedTo { get; set; }
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PSD para PNG", "settings.json");
@@ -139,7 +141,7 @@ internal static class InstancePipe
                     server.WaitForConnection();
                     using var reader = new StreamReader(server);
                     var parts = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                        .Where(a => a != "--background").ToArray();
+                        .Where(a => a != "--background" && a != "--updated").ToArray();
                     onMessage(parts);
                 }
                 catch
