@@ -134,6 +134,172 @@ internal static class ArtboardReader
         return new Info(width, height, result);
     }
 
+    // ---------------------------------------------------------------------
+    // Fatias (ferramenta Fatia do Photoshop), recurso 1050. Só as criadas pelo usuário ou por camada.
+
+    private sealed record RawSlice(long Id, long Origin, string Name, double L, double T, double R, double B);
+
+    public static Info? ReadSlices(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            long length = fs.Length;
+            using var map = MemoryMappedFile.CreateFromFile(fs, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, false);
+            using var view = map.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            return ParseSlices(new Reader(view, length), Path.GetFileNameWithoutExtension(path));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static byte[] Ascii(string s) => Encoding.ASCII.GetBytes(s);
+    private static byte[] Key(int len, string s) => new byte[] { 0, 0, 0, (byte)len }.Concat(Ascii(s)).ToArray();
+
+    private static Info ParseSlices(Reader r, string doc)
+    {
+        if (r.Tag(0) != "8BPS") throw new InvalidDataException();
+        int height = (int)r.U32(14);
+        int width = (int)r.U32(18);
+
+        string UStr(long p, out long next)
+        {
+            long n = r.U32(p);
+            if (n > 1_000_000) throw new InvalidDataException();
+            var raw = r.Bytes(p + 4, n * 2);
+            next = p + 4 + 2 * n;
+            return Encoding.BigEndianUnicode.GetString(raw).TrimEnd('\0');
+        }
+        long I32(long p) => (int)(uint)r.U32(p);
+
+        // Formato 6: campos em sequência.
+        List<RawSlice> V6(long start)
+        {
+            long p = start + 16;                          // bounds do grupo
+            UStr(p, out p);                               // nome do grupo
+            long count = r.U32(p); p += 4;
+            var list = new List<RawSlice>();
+            for (long i = 0; i < Math.Min(count, 10_000); i++)
+            {
+                long id = r.U32(p), origin = r.U32(p + 8); p += 12;
+                if (origin == 1) p += 4;                  // camada associada
+                string name = UStr(p, out p);
+                p += 4;                                   // tipo
+                long l = I32(p), t = I32(p + 4), rr = I32(p + 8), b = I32(p + 12); p += 16;
+                for (int k = 0; k < 4; k++) UStr(p, out p);   // url, target, mensagem, alt
+                p += 1;                                   // célula é HTML
+                UStr(p, out p);                           // texto da célula
+                p += 12;                                  // alinhamentos + cor
+                list.Add(new RawSlice(id, origin, name, l, t, rr, b));
+            }
+            return list;
+        }
+
+        // Formatos 7/8: descriptor; lê cada fatia pelas chaves.
+        List<RawSlice> Desc(long start, long end)
+        {
+            var d = r.Bytes(start, end - start);
+            int Find(byte[] needle, int from, int to)
+            {
+                to = Math.Min(to, d.Length);
+                if (from >= to) return -1;
+                int k = d.AsSpan(from, to - from).IndexOf(needle);
+                return k < 0 ? -1 : k + from;
+            }
+            uint Be32(int p) => BinaryPrimitives.ReadUInt32BigEndian(d.AsSpan(p, 4));
+            double? Number(int p)
+            {
+                if (p + 16 > d.Length) return null;
+                return Encoding.ASCII.GetString(d, p, 4) switch
+                {
+                    "long" => (double)(int)Be32(p + 4),
+                    "doub" => BinaryPrimitives.ReadDoubleBigEndian(d.AsSpan(p + 4, 8)),
+                    "UntF" => BinaryPrimitives.ReadDoubleBigEndian(d.AsSpan(p + 8, 8)),
+                    _ => (double?)null
+                };
+            }
+
+            var key = Key(7, "sliceID");
+            var marks = new List<int>();
+            for (int i = Find(key, 0, d.Length); i >= 0; i = Find(key, i + 1, d.Length)) marks.Add(i);
+
+            var list = new List<RawSlice>();
+            for (int k = 0; k < marks.Count; k++)
+            {
+                int m = marks[k];
+                int segEnd = k + 1 < marks.Count ? marks[k + 1] : d.Length;
+                if (m + 19 > d.Length) continue;
+                long id = Encoding.ASCII.GetString(d, m + 11, 4) == "long" ? (int)Be32(m + 15) : -1;
+                long origin = Find(Ascii("userGenerated"), m, segEnd) >= 0 ? 2
+                            : Find(Ascii("layerGenerated"), m, segEnd) >= 0 ? 1 : 0;
+                string name = "";
+                int j = Find(Ascii("Nm  TEXT"), m, segEnd);
+                if (j >= 0 && j + 12 <= d.Length)
+                {
+                    int n = (int)Be32(j + 8);
+                    if (n >= 0 && j + 12 + 2 * n <= d.Length)
+                        name = Encoding.BigEndianUnicode.GetString(d, j + 12, 2 * n).TrimEnd('\0');
+                }
+                int bpos = Find(Key(6, "bounds"), m, segEnd);
+                if (bpos < 0) continue;
+                var vals = new List<double>();
+                foreach (var kk in new[] { "Top ", "Left", "Btom", "Rght" })
+                {
+                    int q = Find(Key(0, kk), bpos, segEnd);
+                    var v = q >= 0 ? Number(q + 8) : null;
+                    if (v is null) break;
+                    vals.Add(v.Value);
+                }
+                if (vals.Count != 4) continue;
+                list.Add(new RawSlice(id, origin, name, vals[1], vals[0], vals[3], vals[2]));
+            }
+            return list;
+        }
+
+        long pos = 26;
+        pos += r.U32(pos) + 4;                            // dados de modo de cor
+        long resLen = r.U32(pos); pos += 4;
+        long end = pos + resLen;
+        var slices = new List<RawSlice>();
+        while (pos + 12 <= end)
+        {
+            int rid = r.U16(pos + 4);
+            int nameLen = r.U8(pos + 6);
+            long p = pos + 6 + (1 + nameLen + 1) / 2 * 2;
+            long size = r.U32(p);
+            long body = p + 4;
+            if (rid == 1050)
+            {
+                long version = r.U32(body);
+                if (version == 6) slices = V6(body + 4);
+                else if (version is 7 or 8) slices = Desc(body + 4, body + size);
+                break;
+            }
+            pos = body + size + (size & 1);
+        }
+
+        // Numeração igual à do Photoshop: de cima para baixo, da esquerda para a direita (sem a fatia 0).
+        var number = new Dictionary<int, int>();
+        var ordered = Enumerable.Range(0, slices.Count).Where(i => slices[i].Id != 0)
+            .OrderBy(i => slices[i].T).ThenBy(i => slices[i].L).ToList();
+        for (int n = 0; n < ordered.Count; n++) number[ordered[n]] = n + 1;
+
+        var result = new List<Board>();
+        for (int i = 0; i < slices.Count; i++)
+        {
+            var s = slices[i];
+            if (s.Origin == 0) continue;
+            string name = s.Name;
+            if (name.Length == 0) name = $"{doc}_{(number.TryGetValue(i, out var num) ? num : 0):00}";
+            int l = (int)Math.Max(0, Math.Round(s.L)), t = (int)Math.Max(0, Math.Round(s.T));
+            int rr = (int)Math.Min(width, Math.Round(s.R)), bb = (int)Math.Min(height, Math.Round(s.B));
+            if (rr > l && bb > t) result.Add(new Board(name, l, t, rr - l, bb - t));
+        }
+        return new Info(width, height, result);
+    }
+
     private static (double l, double t, double rt, double b)? ArtboardRect(byte[] block)
     {
         int i = Find(block, Encoding.ASCII.GetBytes("artboardRect"), 0);

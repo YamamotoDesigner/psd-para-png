@@ -142,6 +142,162 @@ enum ArtboardReader {
     }
 }
 
+// MARK: - Leitor de fatias
+
+/// Lê as fatias (ferramenta Fatia do Photoshop) do recurso 1050. Só as criadas pelo usuário ou por camada.
+enum SliceReader {
+    private struct Bad: Error {}
+    private struct Raw { let id: Int; let origin: Int; let name: String; let rect: CGRect }
+
+    static func read(_ url: URL) -> ArtboardReader.Info? {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
+        let doc = url.deletingPathExtension().lastPathComponent
+        return data.withUnsafeBytes { raw in try? parse(raw, doc: doc) }
+    }
+
+    private static func parse(_ b: UnsafeRawBufferPointer, doc: String) throws -> ArtboardReader.Info {
+        func u8(_ p: Int) throws -> Int {
+            guard p >= 0 && p < b.count else { throw Bad() }
+            return Int(b[p])
+        }
+        func u16(_ p: Int) throws -> Int { try u8(p) << 8 | u8(p + 1) }
+        func u32(_ p: Int) throws -> Int { try u16(p) << 16 | u16(p + 2) }
+        func i32(_ p: Int) throws -> Int { Int(Int32(bitPattern: UInt32(try u32(p)))) }
+        func bytes(_ p: Int, _ n: Int) throws -> [UInt8] {
+            guard p >= 0, n >= 0, p + n <= b.count else { throw Bad() }
+            return Array(b[p..<(p + n)])
+        }
+        func ustr(_ p: Int) throws -> (String, Int) {
+            let n = try u32(p)
+            guard n < 1_000_000 else { throw Bad() }
+            let s = String(bytes: try bytes(p + 4, n * 2), encoding: .utf16BigEndian) ?? ""
+            return (s.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}")), p + 4 + 2 * n)
+        }
+
+        guard String(decoding: try bytes(0, 4), as: UTF8.self) == "8BPS" else { throw Bad() }
+        let height = try u32(14), width = try u32(18)
+        let canvas = CGSize(width: width, height: height)
+
+        // Fatias no formato 6: campos em sequência.
+        func v6(_ start: Int) throws -> [Raw] {
+            var p = start + 16                              // bounds do grupo
+            p = try ustr(p).1                               // nome do grupo
+            let count = try u32(p); p += 4
+            var out: [Raw] = []
+            for _ in 0..<min(count, 10_000) {
+                let id = try u32(p), origin = try u32(p + 8); p += 12
+                if origin == 1 { p += 4 }                   // camada associada
+                let (name, afterName) = try ustr(p); p = afterName
+                p += 4                                      // tipo
+                let l = try i32(p), t = try i32(p + 4), r = try i32(p + 8), btm = try i32(p + 12); p += 16
+                for _ in 0..<4 { p = try ustr(p).1 }        // url, target, mensagem, alt
+                p += 1                                      // célula é HTML
+                p = try ustr(p).1                           // texto da célula
+                p += 12                                     // alinhamentos + cor
+                out.append(Raw(id: id, origin: origin, name: name,
+                               rect: CGRect(x: l, y: t, width: r - l, height: btm - t)))
+            }
+            return out
+        }
+
+        // Fatias nos formatos 7/8: descriptor; lê cada fatia pelas chaves.
+        func descriptor(_ start: Int, _ end: Int) throws -> [Raw] {
+            let d = try bytes(start, end - start)
+            func find(_ needle: [UInt8], _ from: Int, _ to: Int) -> Int? {
+                guard needle.count <= to - from else { return nil }
+                var i = from
+                while i + needle.count <= to {
+                    if d[i..<(i + needle.count)].elementsEqual(needle) { return i }
+                    i += 1
+                }
+                return nil
+            }
+            func be32(_ p: Int) -> UInt32 { d[p..<(p + 4)].reduce(0) { $0 << 8 | UInt32($1) } }
+            func be64(_ p: Int) -> UInt64 { d[p..<(p + 8)].reduce(0) { $0 << 8 | UInt64($1) } }
+            func number(_ p: Int) -> Double? {
+                guard p + 16 <= d.count else { return nil }
+                switch String(decoding: d[p..<(p + 4)], as: UTF8.self) {
+                case "long": return Double(Int32(bitPattern: be32(p + 4)))
+                case "doub": return Double(bitPattern: be64(p + 4))
+                case "UntF": return Double(bitPattern: be64(p + 8))
+                default: return nil
+                }
+            }
+            let key: [UInt8] = [0, 0, 0, 7] + Array("sliceID".utf8)
+            var marks: [Int] = []
+            var i = find(key, 0, d.count)
+            while let m = i { marks.append(m); i = find(key, m + 1, d.count) }
+
+            var out: [Raw] = []
+            for (k, m) in marks.enumerated() {
+                let segEnd = k + 1 < marks.count ? marks[k + 1] : d.count
+                guard m + 19 <= d.count else { continue }
+                let id = String(decoding: d[(m + 11)..<(m + 15)], as: UTF8.self) == "long" ? Int(Int32(bitPattern: be32(m + 15))) : -1
+                let origin = find(Array("userGenerated".utf8), m, segEnd) != nil ? 2
+                           : find(Array("layerGenerated".utf8), m, segEnd) != nil ? 1 : 0
+                var name = ""
+                if let j = find(Array("Nm  TEXT".utf8), m, segEnd) {
+                    let n = Int(be32(j + 8))
+                    if j + 12 + 2 * n <= d.count, let s = String(bytes: d[(j + 12)..<(j + 12 + 2 * n)], encoding: .utf16BigEndian) {
+                        name = s.trimmingCharacters(in: CharacterSet(charactersIn: "\u{0}"))
+                    }
+                }
+                guard let bpos = find([0, 0, 0, 6] + Array("bounds".utf8), m, segEnd) else { continue }
+                var vals: [Double] = []
+                for kk in ["Top ", "Left", "Btom", "Rght"] {
+                    guard let q = find([0, 0, 0, 0] + Array(kk.utf8), bpos, segEnd), let v = number(q + 8) else { break }
+                    vals.append(v)
+                }
+                guard vals.count == 4 else { continue }
+                out.append(Raw(id: id, origin: origin, name: name,
+                               rect: CGRect(x: vals[1], y: vals[0], width: vals[3] - vals[1], height: vals[2] - vals[0])))
+            }
+            return out
+        }
+
+        var pos = 26
+        pos += try u32(pos) + 4                             // dados de modo de cor
+        let resLen = try u32(pos); pos += 4
+        let end = pos + resLen
+        var raw: [Raw] = []
+        while pos + 12 <= end {
+            let rid = try u16(pos + 4)
+            let nameLen = try u8(pos + 6)
+            let p = pos + 6 + ((1 + nameLen + 1) / 2) * 2
+            let size = try u32(p)
+            let body = p + 4
+            if rid == 1050 {
+                let version = try u32(body)
+                if version == 6 { raw = try v6(body + 4) }
+                else if version == 7 || version == 8 { raw = try descriptor(body + 4, body + size) }
+                break
+            }
+            pos = body + size + (size & 1)
+        }
+
+        // Numeração igual à do Photoshop: de cima para baixo, da esquerda para a direita (sem a fatia 0).
+        let ordered = raw.indices.filter { raw[$0].id != 0 }
+            .sorted { (raw[$0].rect.minY, raw[$0].rect.minX) < (raw[$1].rect.minY, raw[$1].rect.minX) }
+        var number: [Int: Int] = [:]
+        for (n, idx) in ordered.enumerated() { number[idx] = n + 1 }
+
+        let w = CGFloat(width), h = CGFloat(height)
+        var boards: [ArtboardReader.Board] = []
+        for (idx, s) in raw.enumerated() where s.origin != 0 {
+            var name = s.name
+            if name.isEmpty {
+                let n = number[idx] ?? 0
+                name = "\(doc)_\(n < 10 ? "0" : "")\(n)"
+            }
+            let l = max(0, s.rect.minX.rounded()), t = max(0, s.rect.minY.rounded())
+            let r = min(w, s.rect.maxX.rounded()), btm = min(h, s.rect.maxY.rounded())
+            guard r > l, btm > t else { continue }
+            boards.append(ArtboardReader.Board(name: name, rect: CGRect(x: l, y: t, width: r - l, height: btm - t)))
+        }
+        return ArtboardReader.Info(canvas: canvas, boards: boards)
+    }
+}
+
 enum FileNames {
     static func safe(_ s: String) -> String {
         let bad = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)
@@ -163,9 +319,11 @@ enum FileNames {
 
 enum Outcome {
     case file(URL)
-    case folder(URL, Int)
+    case folder(URL, Int, String)      // pasta, quantidade, "prancheta" ou "fatia"
     case failed(String)
 }
+
+func countLabel(_ n: Int, _ noun: String) -> String { n == 1 ? "1 \(noun)" : "\(n) \(noun)s" }
 
 struct ConversionItem: Identifiable {
     let id = UUID()
@@ -175,13 +333,13 @@ struct ConversionItem: Identifiable {
     var title: String {
         switch outcome {
         case .file(let u)?: return u.lastPathComponent
-        case .folder(let u, _)?: return u.lastPathComponent + "/"
+        case .folder(let u, _, _)?: return u.lastPathComponent + "/"
         default: return source.lastPathComponent
         }
     }
     var subtitle: String? {
         switch outcome {
-        case .folder(_, let n)?: return n == 1 ? "1 prancheta" : "\(n) pranchetas"
+        case .folder(_, let n, let noun)?: return countLabel(n, noun)
         case .failed(let m)?: return m
         default: return nil
         }
@@ -189,7 +347,7 @@ struct ConversionItem: Identifiable {
     var revealURL: URL? {
         switch outcome {
         case .file(let u)?: return u
-        case .folder(let u, _)?: return u
+        case .folder(let u, _, _)?: return u
         default: return nil
         }
     }
@@ -236,7 +394,7 @@ final class Converter: ObservableObject {
         if let i = items.firstIndex(where: { $0.id == id }) { items[i].outcome = outcome }
         switch outcome {
         case .file: lastDone += 1
-        case .folder(_, let n): lastDone += n
+        case .folder(_, let n, _): lastDone += n
         case .failed: break
         }
         pending -= 1
@@ -280,7 +438,11 @@ final class Converter: ObservableObject {
                 }
             }
 
-            guard let info = ArtboardReader.read(url), !info.boards.isEmpty else {
+            // Prioridade: fatias do usuário → pranchetas → documento inteiro.
+            var noun = "fatia"
+            var found = SliceReader.read(url)
+            if found?.boards.isEmpty ?? true { found = ArtboardReader.read(url); noun = "prancheta" }
+            guard let info = found, !info.boards.isEmpty else {
                 let out = url.deletingPathExtension().appendingPathExtension("png")
                 return write(image, to: out, props) ? .file(out) : .failed("Sem permissão para salvar nesta pasta.")
             }
@@ -302,7 +464,7 @@ final class Converter: ObservableObject {
                 let name = FileNames.unique(FileNames.safe(board.name), &used)
                 if write(crop, to: folder.appendingPathComponent(name + ".png"), props) { saved += 1 }
             }
-            return saved > 0 ? .folder(folder, saved) : .failed("Não consegui salvar as pranchetas.")
+            return saved > 0 ? .folder(folder, saved, noun) : .failed("Não consegui salvar as \(noun)s.")
         }
     }
 
@@ -419,7 +581,7 @@ struct IslandView: View {
                         .font(.system(size: 26, weight: .light))
                         .foregroundStyle(state.targeted ? Color.brand : Color.secondary)
                     Text("Solte aqui").font(.system(size: 13, weight: .medium))
-                    Text("PSDs, pastas e pranchetas").font(.caption).foregroundStyle(.secondary)
+                    Text("PSDs, pastas, pranchetas e fatias").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(height: 128)
@@ -427,7 +589,7 @@ struct IslandView: View {
 
             if converter.items.isEmpty {
                 Spacer()
-                Text("Os PNGs ficam ao lado dos PSDs.\nPranchetas viram uma pasta.")
+                Text("Os PNGs ficam ao lado dos PSDs.\nPranchetas e fatias viram uma pasta.")
                     .font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 Spacer()
@@ -897,7 +1059,7 @@ enum CLI {
         for f in files {
             switch Converter.export(f) {
             case .file(let u): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)")
-            case .folder(let u, let n): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)/ (\(n) prancheta\(n == 1 ? "" : "s"))")
+            case .folder(let u, let n, let noun): print("OK   \(f.lastPathComponent) -> \(u.lastPathComponent)/ (\(countLabel(n, noun)))")
             case .failed(let m): print("ERRO \(f.lastPathComponent): \(m)"); failed = true
             }
         }

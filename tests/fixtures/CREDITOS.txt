@@ -1,2 +1,4 @@
 Arquivos de teste copiados do projeto psd-tools (licença MIT):
 https://github.com/psd-tools/psd-tools/tree/main/tests/psd_files
+fatias.psd e fatia-sem-nome.psd: slices.psd e smart-object-slice.psd do psd-tools.
+fatias-v8.psd: o mesmo slices.psd com o recurso de fatias convertido para o formato 8.

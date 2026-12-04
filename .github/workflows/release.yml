@@ -77,11 +77,11 @@ jobs:
           files: |
             PSD-para-PNG.dmg
             PSD-para-PNG.exe
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2' }}
-          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.2' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.3' }}
+          name: PSD para PNG ${{ github.ref_type == 'tag' && github.ref_name || 'v1.3' }}
           make_latest: true
           body: |
-            **Novidades:** ilha lateral que aparece ao arrastar arquivos até a borda da tela, exportação por prancheta e widget de área de trabalho.
+            **Novidades:** exporta as fatias (ferramenta Fatia do Photoshop), cada uma como um PNG com o nome dela.
 
             **Mac:** baixe o `PSD-para-PNG.dmg`, abra e arraste o app para Aplicativos (macOS 13+, Apple Silicon e Intel). O app fica na barra de menus.
             **Windows:** baixe o `PSD-para-PNG.exe` e abra. Não precisa instalar (Windows 10 e 11, 64 bits). O app fica na bandeja, perto do relógio.

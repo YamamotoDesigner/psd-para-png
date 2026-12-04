@@ -11,7 +11,7 @@
     <RootNamespace>PsdParaPng</RootNamespace>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
     <Product>PSD para PNG</Product>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
 
     <!-- Um único .exe, sem precisar instalar nada -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -41,12 +41,12 @@
             <TextBlock x:Name="DropGlyph" Text="&#xE896;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                        FontSize="26" Foreground="#8B93AD" HorizontalAlignment="Center" Margin="0,0,0,8"/>
             <TextBlock Text="Solte aqui" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-            <TextBlock Text="PSDs, pastas e pranchetas" Foreground="#8B93AD" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            <TextBlock Text="PSDs, pastas, pranchetas e fatias" Foreground="#8B93AD" HorizontalAlignment="Center" Margin="0,3,0,0"/>
           </StackPanel>
         </Grid>
 
         <Grid Grid.Row="3" Margin="0,12,0,0">
-          <TextBlock Text="Os PNGs ficam ao lado dos PSDs.&#x0a;Pranchetas viram uma pasta." TextAlignment="Center"
+          <TextBlock Text="Os PNGs ficam ao lado dos PSDs.&#x0a;Pranchetas e fatias viram uma pasta." TextAlignment="Center"
                      Foreground="#8B93AD" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Visibility="{Binding EmptyVisibility}"/>
           <ScrollViewer VerticalScrollBarVisibility="Auto">

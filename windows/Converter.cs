@@ -11,7 +11,9 @@ namespace PsdParaPng;
 public abstract record Outcome
 {
     public sealed record Saved(string FilePath) : Outcome;
-    public sealed record Boards(string FolderPath, int Count) : Outcome;
+    public sealed record Boards(string FolderPath, int Count, string Noun) : Outcome;
+
+    public static string CountLabel(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
     public sealed record Failed(string Message) : Outcome;
 }
 
@@ -64,7 +66,7 @@ public sealed class ConversionItem : INotifyPropertyChanged
             case Outcome.Boards b:
                 RevealPath = b.FolderPath;
                 Title = Path.GetFileName(b.FolderPath) + "\\";
-                Subtitle = b.Count == 1 ? "1 prancheta" : $"{b.Count} pranchetas";
+                Subtitle = Outcome.CountLabel(b.Count, b.Noun);
                 Glyph = "✓"; Dot = Palette.Green;
                 break;
             case Outcome.Failed f:
@@ -178,7 +180,10 @@ public sealed class Converter : INotifyPropertyChanged
                 image.ColorSpace = ColorSpace.sRGB;
             image.Format = MagickFormat.Png;
 
-            var info = ArtboardReader.Read(path);
+            // Prioridade: fatias do usuário → pranchetas → documento inteiro.
+            string noun = "fatia";
+            var info = ArtboardReader.ReadSlices(path);
+            if (info is null || info.Boards.Count == 0) { info = ArtboardReader.Read(path); noun = "prancheta"; }
             if (info is null || info.Boards.Count == 0)
             {
                 string output = Path.ChangeExtension(path, ".png");
@@ -205,7 +210,7 @@ public sealed class Converter : INotifyPropertyChanged
                 part.Write(Path.Combine(folder, name + ".png"));
                 saved++;
             }
-            return saved > 0 ? new Outcome.Boards(folder, saved) : new Outcome.Failed("Não consegui salvar as pranchetas.");
+            return saved > 0 ? new Outcome.Boards(folder, saved, noun) : new Outcome.Failed($"Não consegui salvar as {noun}s.");
         }
         catch (UnauthorizedAccessException)
         {
@@ -231,7 +236,7 @@ internal static class Cli
             string line = outcome switch
             {
                 Outcome.Saved s => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(s.FilePath)}",
-                Outcome.Boards b => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(b.FolderPath)}\\ ({b.Count} prancheta{(b.Count == 1 ? "" : "s")})",
+                Outcome.Boards b => $"OK   {Path.GetFileName(f)} -> {Path.GetFileName(b.FolderPath)}\\ ({Outcome.CountLabel(b.Count, b.Noun)})",
                 Outcome.Failed x => $"ERRO {Path.GetFileName(f)}: {x.Message}",
                 _ => ""
             };

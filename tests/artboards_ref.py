@@ -78,3 +78,113 @@ def artboard_rect(block: bytes):
 if __name__ == '__main__':
     for f in sys.argv[1:]:
         print(f, read_artboards(open(f, 'rb').read()))
+
+
+# ---------------------------------------------------------------------------
+# Fatias (recurso 1050). Exporta só as criadas pelo usuário ou por camada.
+
+def _ustr(data, p):
+    n = struct.unpack('>I', data[p:p+4])[0]
+    s = data[p+4:p+4+2*n].decode('utf-16-be', 'replace').rstrip('\x00')
+    return s, p + 4 + 2 * n
+
+def _find(data, needle, start, end):
+    i = data.find(needle, start, end)
+    return i if i >= 0 else None
+
+def _desc_number(data, p):
+    """Valor numérico após uma chave do descriptor: 'long', 'doub' ou 'UntF'."""
+    t = data[p:p+4]
+    if t == b'long': return struct.unpack('>i', data[p+4:p+8])[0]
+    if t == b'doub': return struct.unpack('>d', data[p+4:p+12])[0]
+    if t == b'UntF': return struct.unpack('>d', data[p+8:p+16])[0]
+    return None
+
+def _slices_descriptor(data, start, end):
+    """Lê as fatias de um descriptor (versões 7/8) por varredura das chaves."""
+    key = b'\x00\x00\x00\x07sliceID'
+    marks = []
+    i = _find(data, key, start, end)
+    while i is not None:
+        marks.append(i)
+        i = _find(data, key, i + 1, end)
+    out = []
+    for k, m in enumerate(marks):
+        seg_end = marks[k + 1] if k + 1 < len(marks) else end
+        sid = struct.unpack('>i', data[m+15:m+19])[0] if data[m+11:m+15] == b'long' else -1
+        seg = data[m:seg_end]
+        origin = 2 if b'userGenerated' in seg else 1 if b'layerGenerated' in seg else 0
+        name = ''
+        j = seg.find(b'Nm  TEXT')
+        if j >= 0:
+            name, _ = _ustr(data, m + j + 8)
+        b = seg.find(b'\x00\x00\x00\x06bounds')
+        rect = None
+        if b >= 0:
+            vals = []
+            for kk in (b'Top ', b'Left', b'Btom', b'Rght'):
+                q = seg.find(b'\x00\x00\x00\x00' + kk, b)
+                if q < 0: break
+                v = _desc_number(data, m + q + 8)
+                if v is None: break
+                vals.append(v)
+            if len(vals) == 4:
+                t, l, bt, r = vals
+                rect = (l, t, r, bt)
+        if rect: out.append((sid, origin, name, rect))
+    return out
+
+def _slices_v6(data, p, end):
+    p += 16                                         # bounds do grupo
+    _, p = _ustr(data, p)                           # nome do grupo
+    count = struct.unpack('>I', data[p:p+4])[0]; p += 4
+    out = []
+    for _ in range(count):
+        sid, gid, origin = struct.unpack('>3I', data[p:p+12]); p += 12
+        if origin == 1: p += 4                      # id da camada associada
+        name, p = _ustr(data, p)
+        p += 4                                      # tipo
+        l, t, r, b = struct.unpack('>4i', data[p:p+16]); p += 16   # esquerda, topo, direita, base
+        for _ in range(4): _, p = _ustr(data, p)    # url, target, message, alt
+        p += 1                                      # cell is html
+        _, p = _ustr(data, p)                       # cell text
+        p += 8 + 4                                  # alinhamentos + cor
+        out.append((sid, origin, name, (l, t, r, b)))
+    return out
+
+def read_slices(data: bytes, doc_name: str):
+    if data[:4] != b'8BPS': return []
+    height = struct.unpack('>I', data[14:18])[0]
+    width = struct.unpack('>I', data[18:22])[0]
+    pos = 26
+    pos += struct.unpack('>I', data[pos:pos+4])[0] + 4
+    res_len = struct.unpack('>I', data[pos:pos+4])[0]; pos += 4
+    end = pos + res_len
+    raw = None
+    while pos + 12 <= end:
+        rid = struct.unpack('>H', data[pos+4:pos+6])[0]
+        nlen = data[pos+6]
+        p = pos + 6 + ((1 + nlen + 1) // 2) * 2
+        size = struct.unpack('>I', data[p:p+4])[0]
+        body = p + 4
+        if rid == 1050:
+            ver = struct.unpack('>I', data[body:body+4])[0]
+            if ver == 6: raw = _slices_v6(data, body + 4, body + size)
+            elif ver in (7, 8): raw = _slices_descriptor(data, body + 4, body + size)
+            break
+        pos = body + size + (size & 1)
+    if not raw: return []
+    # numeração igual à do Photoshop: todas as fatias (menos a 0), de cima para baixo, da esquerda para a direita
+    ordered = sorted([s for s in raw if s[0] != 0], key=lambda s: (s[3][1], s[3][0]))
+    number = {id(s): n + 1 for n, s in enumerate(ordered)}
+    out = []
+    for s in raw:
+        sid, origin, name, (l, t, r, b) = s
+        if origin == 0: continue
+        if not name:
+            n = number.get(id(s), 0)
+            name = f'{doc_name}_{n:02d}'
+        l, t = max(0, round(l)), max(0, round(t))
+        r, b = min(width, round(r)), min(height, round(b))
+        if r > l and b > t: out.append((name, (l, t, r, b)))
+    return out

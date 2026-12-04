@@ -13,6 +13,7 @@ Um app que fica escondido na borda da tela. Arraste PSDs (ou pastas) até o cant
 ## Como funciona
 
 - **PSD sem pranchetas** → `arquivo.png` ao lado do PSD.
+- **PSD com fatias** (ferramenta Fatia) → pasta `arquivo/` com um PNG por fatia sua, usando o nome de cada uma no Photoshop (sem nome: `arquivo_01`, `arquivo_02`… como no Photoshop). Fatias automáticas são ignoradas.
 - **PSD com pranchetas** → pasta `arquivo/` com um PNG por prancheta, usando o nome de cada uma no Photoshop.
 - **Ilha lateral**: escondida o tempo todo; aparece só quando você arrasta arquivos até a borda esquerda ou direita da tela.
 - **Widget** (opcional): um quadrado na área de trabalho para soltar arquivos. Ative pelo ícone do app.
@@ -32,7 +33,7 @@ Um app que fica escondido na borda da tela. Arraste PSDs (ou pastas) até o cant
 
 ## Observação
 
-O app usa a imagem final que o Photoshop salva dentro do PSD. Ela existe quando o arquivo é salvo com **"Maximizar compatibilidade"** ligado (padrão do Photoshop). As pranchetas são recortadas dessa imagem, então o resultado é idêntico ao que o Photoshop mostra, sempre em 1x.
+O app usa a imagem final que o Photoshop salva dentro do PSD. Ela existe quando o arquivo é salvo com **"Maximizar compatibilidade"** ligado (padrão do Photoshop). As pranchetas e fatias são recortadas dessa imagem, então o resultado é idêntico ao que o Photoshop mostra, sempre em 1x.
 
 ## Código
 
